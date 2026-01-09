@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aviator Professional</title>
+    <style>
+        /* আপনার ডিজাইন হুবহু রাখা হয়েছে */
+        :root { --bg: #000; --panel: #1b1c1d; --green: #28a745; --yellow: #eab308; --red: #ef4444; }
+        body { margin: 0; background: var(--bg); color: white; font-family: 'Arial', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        .top-info { display: flex; justify-content: space-between; padding: 12px 20px; background: #1b1c1d; font-size: 14px; font-weight: bold; border-bottom: 1px solid #333; }
+        #game-box { height: 35vh; position: relative; background: radial-gradient(circle at bottom left, #2b0505 0%, #000 80%); border-bottom: 2px solid #333; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        #multiplier { font-size: 60px; font-weight: 900; z-index: 10; text-shadow: 0 0 20px rgba(255,255,255,0.4); }
+        #rocket { position: absolute; bottom: 20px; left: 20px; font-size: 50px; z-index: 5; transition: transform 0.1s linear, opacity 0.3s; }
+        .rocket-vibrate { animation: vibrate 0.6s infinite linear; }
+        @keyframes vibrate { 0% { transform: translate(0, 0); } 50% { transform: translate(0.3px, 0.3px); } 100% { transform: translate(0, 0); } }
+        .win-overlay { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #2ecc71; font-size: 32px; font-weight: 900; z-index: 100; pointer-events: none; animation: winFloat 2s ease-out forwards; text-shadow: 0 0 15px rgba(46, 204, 113, 0.6); }
+        @keyframes winFloat { 0% { opacity: 0; transform: translate(-50%, -20%); } 20% { opacity: 1; transform: translate(-50%, -50%); } 80% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -150%); } }
+        .timer-wrapper { position: relative; width: 100px; height: 100px; display: none; justify-content: center; align-items: center; }
+        .timer-svg { transform: rotate(-90deg); width: 100px; height: 100px; }
+        .timer-svg circle { fill: none; stroke-width: 6; stroke: var(--red); stroke-dasharray: 283; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
+        #countdown-text { position: absolute; font-size: 32px; font-weight: bold; color: white; }
+        .controls-container { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 15px; background: var(--panel); border-bottom: 1px solid #333; box-sizing: border-box; }
+        .bet-card { background: #000; border: 1px solid #444; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; align-items: center; }
+        .input-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; border-bottom: 1px solid #333; padding-bottom: 5px; }
+        .input-row button { background: #333; border: none; color: white; width: 32px; height: 32px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+        .amt-input { background: transparent; border: none; color: white; font-size: 18px; font-weight: bold; text-align: center; width: 75px; outline: none; }
+        .btn { width: 100%; height: 50px; border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; text-transform: uppercase; transition: 0.3s; }
+        .btn-green { background: var(--green); color: white; }
+        .btn-red { background: var(--red) !important; color: white !important; }
+        .btn-yellow { background: var(--yellow) !important; color: black !important; }
+        .live-header { background: #141516; padding: 8px 15px; display: flex; justify-content: space-between; font-size: 11px; color: #aaa; }
+        .stats-panel { flex: 1; background: #000; overflow-y: auto; padding: 10px; }
+        .slim-stats-bar { display: flex; background: #1b1c1d; padding: 5px 0; border-radius: 4px; border: 1px solid #333; margin-bottom: 10px; }
+        .stat-item { flex: 1; text-align: center; border-right: 1px solid #333; display: flex; flex-direction: column; }
+        .stat-item:last-child { border-right: none; }
+        .stat-item span { font-size: 7px; color: #888; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-item b { font-size: 10px; margin-top: 2px; }
+        .stats-row { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 4px; background: #141516; margin-bottom: 4px; font-size: 12px; }
+        .win-row { color: #2ecc71; border-left: 3px solid #2ecc71; }
+        #toast-msg { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #ef4444; color: white; padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: bold; z-index: 1000; display: none; }
+    </style>
+</head>
+<body>
+
+    <div id="toast-msg">Not enough balance!</div>
+
+    <div class="top-info">
+        <span>ACCOUNT BALANCE</span>
+        <span style="color:var(--green)">👛 <span id="balanceDisplay">0.00</span></span>
+    </div>
+
+    <div id="game-box">
+        <div id="multiplier">1.00x</div>
+        <div id="rocket">🚀</div>
+        <div class="timer-wrapper" id="timer-wrapper">
+            <svg class="timer-svg"><circle cx="50" cy="50" r="45" id="timer-circle"></circle></svg>
+            <div id="countdown-text">5</div>
+        </div>
+    </div>
+
+    <div class="live-header">
+        <span>STATUS: <span id="statusText" style="color: white;">CONNECTING...</span></span>
+    </div>
+
+    <div class="controls-container">
+        <div class="bet-card">
+            <div class="input-row">
+                <button onclick="changeAmt(1, -1000)">-</button>
+                <input type="text" id="betAmtDisp1" class="amt-input" value="1.00k" readonly>
+                <input type="hidden" id="betAmt1" value="1000">
+                <button onclick="changeAmt(1, 1000)">+</button>
+            </div>
+            <button id="betBtn1" class="btn btn-green" onclick="handleAction(1)">BET</button>
+        </div>
+        <div class="bet-card">
+            <div class="input-row">
+                <button onclick="changeAmt(2, -1000)">-</button>
+                <input type="text" id="betAmtDisp2" class="amt-input" value="1.00k" readonly>
+                <input type="hidden" id="betAmt2" value="1000">
+                <button onclick="changeAmt(2, 1000)">+</button>
+            </div>
+            <button id="betBtn2" class="btn btn-green" onclick="handleAction(2)">BET</button>
+        </div>
+    </div>
+
+    <div class="stats-panel">
+        <div class="slim-stats-bar">
+            <div class="stat-item"><span>Players In</span><b id="playersInCount" style="color:#3498db">0</b></div>
+            <div class="stat-item"><span>Cashed Out</span><b id="cashedOutCount" style="color:#9b59b6">0</b></div>
+            <div class="stat-item"><span>Total Bet</span><b id="totalBetSum" style="color:var(--yellow)">0</b></div>
+            <div class="stat-item"><span>Total Win</span><b id="totalWinSum" style="color:var(--green)">0</b></div>
+        </div>
+        <div id="liveBetsContainer"></div>
+    </div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getDatabase, ref, onValue, update, set, remove, increment, get, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyChTxo_8hg_6_y2e5BvXQWcpMW-j_wGSOLs",
+        databaseURL: "https://mygameonlin-default-rtdb.firebaseio.com",
+        projectId: "mygameonlin",
+        appId: "1:847986328262:web:823c64f1faf63f768c4dc7"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const userPhone = new URLSearchParams(window.location.search).get('user');
+
+    let balance = 0, currentMult = 1.00, isGameActive = false;
+    let slotState = { 1: { status: 'none', amt: 0 }, 2: { status: 'none', amt: 0 } };
+
+    // --- ২৪/৭ অটো লুপ কন্ট্রোলার ---
+    async function startGlobalControl() {
+        onValue(ref(db, 'game_state'), (snap) => {
+            const data = snap.val();
+            if (!data) return;
+            if (data.status === 'flying') {
+                isGameActive = true; currentMult = data.multiplier; renderFlying(currentMult);
+            } else if (data.status === 'crashed') {
+                isGameActive = false; renderCrash();
+            } else if (data.status === 'waiting') {
+                isGameActive = false; renderWaiting(data.timeLeft);
+            }
+        });
+
+        // যদি ৩ সেকেন্ডের বেশি ডাটাবেসে আপডেট না হয়, তবে এই ইউজারই সার্ভার হিসেবে কাজ করবে
+        setInterval(async () => {
+            const snap = await get(ref(db, 'game_state/lastPulse'));
+            if (!snap.exists() || (Date.now() - snap.val() > 4000)) {
+                runTheLoop();
+            }
+        }, 3000);
+    }
+
+    async function runTheLoop() {
+        while(true) {
+            // ৫ সেকেন্ড ওয়েটিং
+            for(let i=5; i>=0; i--) {
+                await update(ref(db, 'game_state'), { status: 'waiting', timeLeft: i, lastPulse: Date.now() });
+                await new Promise(r => setTimeout(r, 1000));
+            }
+            await remove(ref(db, 'live_bets'));
+            
+            // ফ্লাইং শুরু
+            let m = 1.00;
+            // র‍্যান্ডম ক্রাশ লজিক (১.১০ থেকে ১০.০০ এর মধ্যে)
+            let crashLimit = (Math.random() < 0.7) ? (Math.random() * 0.9 + 1.1) : (Math.random() * 8 + 1.5);
+            
+            isGameActive = true;
+            while(m < crashLimit) {
+                m += (m < 2.5) ? 0.01 : 0.05;
+                await update(ref(db, 'game_state'), { status: 'flying', multiplier: parseFloat(m.toFixed(2)), lastPulse: Date.now() });
+                await new Promise(r => setTimeout(r, 80));
+            }
+            
+            // ক্রাশ বিরতি
+            await update(ref(db, 'game_state'), { status: 'crashed', lastPulse: Date.now() });
+            await new Promise(r => setTimeout(r, 3000));
+        }
+    }
+
+    // ব্যালেন্স ও লাইভ বেট হ্যান্ডলিং
+    if (userPhone) {
+        onValue(ref(db, 'users/' + userPhone), (snap) => {
+            if (snap.exists()) {
+                balance = parseFloat(snap.val().balance);
+                document.getElementById('balanceDisplay').innerText = formatCurrency(balance);
+            }
+        });
+    }
+
+    onValue(ref(db, 'live_bets'), (snap) => {
+        const container = document.getElementById('liveBetsContainer');
+        container.innerHTML = ''; let bSum = 0, wSum = 0, pCount = 0, cCount = 0;
+        if (snap.exists()) {
+            snap.forEach(child => {
+                const d = child.val(); pCount++; bSum += d.amt;
+                if (d.cashed) { wSum += (d.amt * d.x); cCount++; }
+                const row = document.createElement('div');
+                row.className = 'stats-row' + (d.cashed ? ' win-row' : '');
+                row.innerHTML = `<span>${d.phone.substring(0,2)}***${d.phone.slice(-2)}</span><span style="color:var(--yellow)">${formatCurrency(d.amt)}</span><span>${d.cashed ? d.x + 'x' : '-'}</span><span>${d.cashed ? formatCurrency(d.amt * d.x) : '-'}</span>`;
+                container.prepend(row);
+            });
+        }
+        document.getElementById('totalBetSum').innerText = formatCurrency(bSum);
+        document.getElementById('totalWinSum').innerText = formatCurrency(wSum);
+        document.getElementById('playersInCount').innerText = pCount;
+        document.getElementById('cashedOutCount').innerText = cCount;
+    });
+
+    window.handleAction = async (n) => {
+        if (!userPhone) return;
+        let btn = document.getElementById('betBtn' + n), amt = parseInt(document.getElementById('betAmt' + n).value);
+        if (slotState[n].status === 'none') {
+            if (balance < amt) { showAlert("Insufficient Balance!"); return; }
+            slotState[n] = { status: 'waiting', amt: amt };
+            await update(ref(db, 'users/' + userPhone), { balance: increment(-amt) });
+            await set(ref(db, `live_bets/${userPhone}_${n}`), { phone: userPhone, amt: amt, cashed: false });
+            btn.innerText = "CANCEL"; btn.classList.replace('btn-green', 'btn-red');
+        } else if (slotState[n].status === 'waiting' && !isGameActive) {
+            await update(ref(db, 'users/' + userPhone), { balance: increment(slotState[n].amt) });
+            await remove(ref(db, `live_bets/${userPhone}_${n}`));
+            slotState[n] = { status: 'none', amt: 0 };
+            btn.innerText = "BET"; btn.classList.replace('btn-red', 'btn-green');
+        } else if (isGameActive && slotState[n].status === 'active') {
+            let win = slotState[n].amt * currentMult;
+            slotState[n].status = 'cashed';
+            await update(ref(db, 'users/' + userPhone), { balance: increment(win) });
+            await update(ref(db, `live_bets/${userPhone}_${n}`), { cashed: true, x: currentMult.toFixed(2) });
+            showWinAnimation(win);
+            btn.innerText = "WON " + formatCurrency(win); btn.className = "btn btn-green";
+        }
+    };
+
+    function renderFlying(m) {
+        document.getElementById('timer-wrapper').style.display = "none";
+        document.getElementById('multiplier').style.display = "block";
+        document.getElementById('multiplier').innerText = m.toFixed(2) + "x";
+        document.getElementById('statusText').innerText = "FLYING...";
+        document.getElementById('rocket').style.opacity = "1";
+        document.getElementById('rocket').classList.add('rocket-vibrate');
+        let moveX = Math.min((m-1)*60, 260), moveY = Math.min((m-1)*40, 160);
+        document.getElementById('rocket').style.left = (20 + moveX) + "px";
+        document.getElementById('rocket').style.bottom = (20 + moveY) + "px";
+        for (let i = 1; i <= 2; i++) {
+            if (slotState[i].status === 'waiting') {
+                slotState[i].status = 'active';
+                document.getElementById('betBtn'+i).classList.replace('btn-red', 'btn-yellow');
+            }
+            if (slotState[i].status === 'active') {
+                document.getElementById('betBtn'+i).innerHTML = `CASH OUT <br> ${formatCurrency(slotState[i].amt * m)}`;
+            }
+        }
+    }
+
+    function renderCrash() {
+        document.getElementById('multiplier').innerText = "FLEW AWAY!";
+        document.getElementById('multiplier').style.color = "#ff3333";
+        document.getElementById('rocket').style.opacity = "0";
+        document.getElementById('statusText').innerText = "CRASHED";
+        for (let i = 1; i <= 2; i++) {
+            if (slotState[i].status !== 'none' && slotState[i].status !== 'cashed') {
+                slotState[i] = { status: 'none', amt: 0 };
+                document.getElementById('betBtn'+i).innerText = "BET";
+                document.getElementById('betBtn'+i).className = "btn btn-green";
+            }
+        }
+    }
+
+    function renderWaiting(sec) {
+        document.getElementById('multiplier').style.display = "none";
+        document.getElementById('multiplier').style.color = "white";
+        document.getElementById('timer-wrapper').style.display = "flex";
+        document.getElementById('countdown-text').innerText = sec;
+        document.getElementById('timer-circle').style.strokeDashoffset = (283 / 5) * (5 - sec);
+        document.getElementById('statusText').innerText = "BETTING...";
+        document.getElementById('rocket').style.opacity = "1";
+        document.getElementById('rocket').style.left = "20px";
+        document.getElementById('rocket').style.bottom = "20px";
+        document.getElementById('rocket').classList.remove('rocket-vibrate');
+        for (let i = 1; i <= 2; i++) {
+            if (slotState[i].status === 'cashed') {
+                slotState[i] = { status: 'none', amt: 0 };
+                document.getElementById('betBtn'+i).innerText = "BET";
+                document.getElementById('betBtn'+i).className = "btn btn-green";
+            }
+        }
+    }
+
+    function formatCurrency(num) { if (num >= 1000) return (num / 1000).toFixed(2) + 'k'; return num.toFixed(2); }
+    window.changeAmt = (n, v) => {
+        if (slotState[n].status !== 'none') return;
+        let h = document.getElementById('betAmt' + n), d = document.getElementById('betAmtDisp' + n), newVal = parseInt(h.value) + v;
+        if (newVal >= 1000 && newVal <= 20000) { h.value = newVal; d.value = formatCurrency(newVal); }
+    };
+    window.showAlert = (m) => { const t = document.getElementById('toast-msg'); t.innerText = m; t.style.display = "block"; setTimeout(() => t.style.display = "none", 2000); };
+    function showWinAnimation(a) { const g = document.getElementById('game-box'); const d = document.createElement('div'); d.className = 'win-overlay'; d.innerText = formatCurrency(a); g.appendChild(d); setTimeout(() => d.remove(), 2000); }
+
+    startGlobalControl();
+</script>
+</body>
+</html>
